@@ -6,7 +6,7 @@
 // per frame this file draws that layer, the tyre marks, the cars, the
 // weather and the HUD, or one of the menu, garage and results screens.
 
-import { VIEW, CIRCUITS, REFITS, FEATS } from './config.js';
+import { VIEW, CIRCUITS, REFITS, FEATS } from './tour.js';
 import { rng } from './random.js';
 
 export const WORLD = { ox: 16, oy: 88, s: 0.8 };
@@ -115,9 +115,10 @@ export function prerenderCircuit(circuit) {
   const grad = ctx.createLinearGradient(0, 0, VIEW.w, VIEW.h);
   grad.addColorStop(0, th.groundA); grad.addColorStop(1, th.groundB);
   ctx.fillStyle = grad; ctx.fillRect(0, 0, VIEW.w, VIEW.h);
-  // Ground speckle: thousands of cheap dots give the ground a grain.
+  // Ground speckle: thousands of cheap monochrome dots give the ground a
+  // grain without rainbow noise.
   for (let i = 0; i < 2600; i++) {
-    ctx.fillStyle = `rgba(${rand.int(0, 255)},${rand.int(0, 255)},${rand.int(0, 255)},0.05)`;
+    ctx.fillStyle = rand.chance(0.5) ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.06)';
     ctx.fillRect(rand.range(0, VIEW.w), rand.range(0, VIEW.h), 2.4, 2.4);
   }
   if (def.theme === 'dusk') {
@@ -208,8 +209,8 @@ export function prerenderCircuit(circuit) {
   ctx.translate(gx, gy); ctx.rotate(s0.angle);
   ctx.fillStyle = '#2a2f38'; ctx.fillRect(-64, -20, 128, 40);
   for (let i = 0; i < 260; i++) {
-    ctx.fillStyle = `hsl(${rand.int(0, 360)},70%,${rand.int(45, 75)}%)`;
-    ctx.fillRect(rand.range(-62, 60), rand.range(-18, 16), 3, 3);
+    ctx.fillStyle = `hsl(${rand.int(0, 360)},45%,${rand.int(38, 62)}%)`;
+    ctx.fillRect(rand.range(-62, 60), rand.range(-18, 16), 4.2, 4.2);
   }
   ctx.restore();
 
@@ -293,7 +294,7 @@ const SHAPES = {
 
 // One car, top-down: shadow, body in its driver's livery, trim stripe,
 // windshield, number roundel. `slip` leans the drawing into a drift.
-export function drawCar(ctx, car, scale = 1.55) {
+export function drawCar(ctx, car, scale = 1.85) {
   const d = car.driver;
   const slip = Math.atan2(car.lateralSpeed ?? 0, Math.max(40, Math.abs(car.forwardSpeed ?? 0))) * 0.65;
   ctx.save();
@@ -334,12 +335,12 @@ export function drawCar(ctx, car, scale = 1.55) {
 
   // The player's marker and the rivals' name tags.
   ctx.save();
-  ctx.translate(car.x, car.y - 30);
+  ctx.translate(car.x, car.y - 38);
   if (car.isPlayer) {
     ctx.fillStyle = '#ffd23f';
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-7, -10); ctx.lineTo(7, -10); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-8, -12); ctx.lineTo(8, -12); ctx.closePath(); ctx.fill();
   } else {
-    ctx.font = "700 11px 'Segoe UI', Arial, sans-serif";
+    ctx.font = "700 12.5px 'Segoe UI', Arial, sans-serif";
     const w = ctx.measureText(d.name).width + 10;
     ctx.fillStyle = 'rgba(6,9,14,0.62)';
     ctx.beginPath(); ctx.roundRect(-w / 2, -11, w, 14, 4); ctx.fill();
@@ -410,21 +411,38 @@ function drawRain(ctx, timeMs) {
 }
 
 function drawStormwall(ctx, timeMs) {
-  const g = ctx.createLinearGradient(0, 0, 0, 210);
-  g.addColorStop(0, 'rgba(24,20,38,0.88)');
-  g.addColorStop(1, 'rgba(24,20,38,0)');
+  // The wall itself: a towering bank of storm cloud shouldering in over
+  // the north rim of the canyon, dust rolling off its base. Fixed scallops
+  // (seeded by index, not by the clock) so the wall never flickers.
+  const g = ctx.createLinearGradient(0, 0, 0, 250);
+  g.addColorStop(0, 'rgba(15,12,28,0.96)');
+  g.addColorStop(0.55, 'rgba(18,15,32,0.55)');
+  g.addColorStop(1, 'rgba(18,15,32,0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, VIEW.w, 210);
-  ctx.fillStyle = 'rgba(240,240,255,0.75)';
+  ctx.fillRect(0, 0, VIEW.w, 250);
+  for (let i = 0; i < 26; i++) {
+    const cx = (i / 25) * (VIEW.w + 160) - 80 + Math.sin(i * 12.9898) * 26;
+    const cy = 6 + (Math.sin(i * 78.233) * 0.5 + 0.5) * 44;
+    const r = 52 + (Math.sin(i * 3.7) * 0.5 + 0.5) * 62;
+    ctx.fillStyle = i % 3 === 0 ? '#191426' : '#120e20';
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  }
+  // The dust front at the wall's feet, spilling toward the road.
+  const d = ctx.createLinearGradient(0, 84, 0, 196);
+  d.addColorStop(0, 'rgba(216,178,124,0)');
+  d.addColorStop(0.5, 'rgba(216,178,124,0.20)');
+  d.addColorStop(1, 'rgba(216,178,124,0)');
+  ctx.fillStyle = d;
+  ctx.fillRect(0, 84, VIEW.w, 112);
   const flash = Math.sin(timeMs / 1700) > 0.996 ? 0.5 : 0;
   if (flash) { ctx.fillStyle = `rgba(220,225,255,${flash})`; ctx.fillRect(0, 0, VIEW.w, 210); }
 }
 
 function drawDuskGlow(ctx) {
   const g = ctx.createLinearGradient(0, 0, 0, VIEW.h);
-  g.addColorStop(0, 'rgba(255,150,80,0.10)');
+  g.addColorStop(0, 'rgba(255,150,80,0.22)');
   g.addColorStop(0.5, 'rgba(255,150,80,0)');
-  g.addColorStop(1, 'rgba(20,30,80,0.12)');
+  g.addColorStop(1, 'rgba(20,30,80,0.16)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
 }
@@ -544,9 +562,17 @@ export function drawGarage(ctx, view) {
   text(ctx, `After leg ${view.race.legIndex + 1} — spend winnings before the next start`, 40, 92, 17, '#aeb8c6', 'left', 600);
 
   // The car, large, with its current refit levels as stat bars.
-  const big = { ...view.player, x: 248, y: 292, angle: -0.38, lateralSpeed: 0, forwardSpeed: 0, braking: false };
-  drawCar(ctx, big, 3.4);
-  text(ctx, 'MERIDIAN GT — YOUR CAR', 248, 436, 19, '#ffffff', 'center', 700);
+  const big = { ...view.player, x: 248, y: 282, angle: -0.38, lateralSpeed: 0, forwardSpeed: 0, braking: false };
+  drawCar(ctx, big, 4.3);
+  text(ctx, 'MERIDIAN GT — YOUR CAR', 248, 424, 20, '#ffffff', 'center', 700);
+  view.refitRows.forEach((row, i) => {
+    const y = 448 + i * 22;
+    text(ctx, row.name, 92, y, 14.5, '#aeb8c6', 'left', 700);
+    for (let lv = 0; lv < 3; lv++) {
+      ctx.fillStyle = lv < row.level ? '#39d98a' : 'rgba(255,255,255,0.16)';
+      ctx.beginPath(); ctx.roundRect(212 + lv * 42, y - 7, 34, 14, 4); ctx.fill();
+    }
+  });
 
   // Refit rows with buy buttons.
   view.refitRows.forEach((row, i) => {

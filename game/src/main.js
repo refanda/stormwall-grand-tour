@@ -5,7 +5,7 @@
 // the rivals' rubber band, and the staged ?shot= scenes the screenshots in
 // screenshots/ are rendered from.
 
-import { VIEW, CIRCUITS, PLAYER, RIVALS, REFITS, LEG_POINTS, LEG_PAYOUT, BEST_LAP_BONUS } from './config.js';
+import { VIEW, CIRCUITS, PLAYER, RIVALS, REFITS, LEG_POINTS, LEG_PAYOUT, BEST_LAP_BONUS } from './tour.js';
 import { buildCircuit, gridPose, nearestSample } from './track.js';
 import { makeCar, stepCar, collideCars, playerStats, rivalStats, CAR_RADIUS } from './physics.js';
 import { makeDriverState, driverInput } from './ai.js';
@@ -451,8 +451,9 @@ function setupShot(name) {
     if (spec.drift) {
       car.lateralSpeed = 58;
       car.drifting = true;
+      const kind = spec.dust ? 'dust' : 'spray';
       for (let i = 0; i < 26; i++) {
-        fx.spawn(car.x - Math.cos(car.angle) * (10 + i * 1.6), car.y - Math.sin(car.angle) * (10 + i * 1.6), 'spray', 2, car.angle + Math.PI);
+        fx.spawn(car.x - Math.cos(car.angle) * (10 + i * 1.6), car.y - Math.sin(car.angle) * (10 + i * 1.6), kind, 2, car.angle + Math.PI);
       }
       for (let i = 0; i < 8; i++) fx.mark(car.x - Math.cos(car.angle) * i * 5, car.y - Math.sin(car.angle) * i * 5, car.angle, 1);
     }
@@ -477,10 +478,11 @@ function drawShot() {
     R.drawGarage(ctx, garageView());
     return;
   }
-  // Keep the staged drift's spray alive while the shutter waits.
+  // Keep the staged drift's spray (or canyon dust) alive while the shutter waits.
   if (game.player?.drifting) {
     const p = game.player;
-    fx.spawn(p.x - Math.cos(p.angle) * 15, p.y - Math.sin(p.angle) * 15, 'spray', 3, p.angle + Math.PI);
+    const spec = SHOT_SCENES[game.shot]?.cars?.find((c) => c.who === 'player');
+    fx.spawn(p.x - Math.cos(p.angle) * 15, p.y - Math.sin(p.angle) * 15, spec?.dust ? 'dust' : 'spray', 3, p.angle + Math.PI);
     fx.update(0.016);
   }
   R.drawRace(ctx, {

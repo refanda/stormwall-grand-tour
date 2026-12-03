@@ -1,5 +1,5 @@
 // track.js — circuit geometry. A circuit is a closed Catmull-Rom spline through
-// the control points in config.js; this file samples it into a centre line with
+// the control points in tour.js; this file samples it into a centre line with
 // tangents, curvature and a corner speed limit per sample, lays out the sector
 // gates and the start grid, answers "where is the nearest point of the road"
 // for physics and the AI, and scatters the scenery props off the road.
